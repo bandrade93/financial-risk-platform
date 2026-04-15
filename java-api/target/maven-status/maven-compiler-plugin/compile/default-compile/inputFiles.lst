@@ -1,0 +1,6 @@
+/app/src/main/java/com/example/FinancialRiskApiApplication.java
+/app/src/main/java/com/example/controller/TransactionController.java
+/app/src/main/java/com/example/domain/Transaction.java
+/app/src/main/java/com/example/dto/TransactionRequestDTO.java
+/app/src/main/java/com/example/repository/TransactionRepository.java
+/app/src/main/java/com/example/service/TransactionService.java

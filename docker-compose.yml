@@ -1,0 +1,114 @@
+version: "3.9"
+
+services:
+
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: always
+    environment:
+      POSTGRES_DB: riskdb
+      POSTGRES_USER: riskuser
+      POSTGRES_PASSWORD: riskpass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - risk-network
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    restart: always
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+      - "15692:15692"
+    networks:
+      - risk-network
+
+  java-api:
+    build:
+      context: ./java-api
+      dockerfile: Dockerfile.dev
+    container_name: java-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./java-api/src:/app/src
+      - ~/.m2:/root/.m2
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/riskdb
+      SPRING_DATASOURCE_USERNAME: riskuser
+      SPRING_DATASOURCE_PASSWORD: riskpass
+
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_SHOW_SQL: "true"
+
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+
+      TESTCONTAINERS_RYUK_DISABLED: "true"
+
+    depends_on:
+      - postgres
+      - rabbitmq
+    networks:
+      - risk-network
+
+  python-worker:
+    build: ./python-worker
+    container_name: python-worker
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: riskdb
+      DB_USER: riskuser
+      DB_PASSWORD: riskpass
+
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: guest
+      RABBITMQ_PASSWORD: guest
+    depends_on:
+      - postgres
+      - rabbitmq
+    networks:
+      - risk-network
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - risk-network
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - risk-network
+
+volumes:
+  postgres_data:
+
+networks:
+  risk-network:
+    driver: bridge
